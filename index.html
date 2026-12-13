@@ -94,7 +94,7 @@
 <div class="hud" id="hud">
   <button id="replayBtn" type="button" aria-label="Replay reveal animation">Replay</button>
 </div>
-<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+<audio id="bgm" src="music.mp3" autoplay loop preload="auto"></audio>
 
 <script>
 const TAU = Math.PI * 2;
@@ -480,29 +480,54 @@ let B = null;
 
 const bgm = document.getElementById('bgm');
 let fadeTimer = null;
+function fadeInAudio() {
+  clearInterval(fadeTimer);
+  fadeTimer = setInterval(() => {
+    if (bgm.volume < 0.85) bgm.volume = Math.min(0.85, bgm.volume + 0.05);
+    else clearInterval(fadeTimer);
+  }, 60);
+}
+
 function startMusic(restart = false) {
   if (!bgm) return;
   if (restart) bgm.currentTime = 0;
+  bgm.muted = false;
   if (bgm.paused) {
     bgm.volume = 0;
     const p = bgm.play();
     if (p && p.then) {
-      p.then(() => {
-        clearInterval(fadeTimer);
-        fadeTimer = setInterval(() => {
-          if (bgm.volume < 0.85) bgm.volume = Math.min(0.85, bgm.volume + 0.05);
-          else clearInterval(fadeTimer);
-        }, 70);
-      }).catch(() => {});
+      p.then(fadeInAudio).catch(() => {
+        // Fallback if browser blocks unmuted autoplay: start muted, unmute on first gesture
+        bgm.muted = true;
+        bgm.play().catch(() => {});
+      });
     }
+  } else if (bgm.volume < 0.85) {
+    fadeInAudio();
   }
 }
 
 function unlockAudio() {
-  if (!paused) startMusic(false);
+  if (!bgm || paused) return;
+  if (bgm.muted || bgm.paused) {
+    bgm.muted = false;
+    if (bgm.paused) startMusic(false);
+    else fadeInAudio();
+  }
+  if (!bgm.paused && !bgm.muted) {
+    removeEventListener('pointerdown', unlockAudio);
+    removeEventListener('touchstart', unlockAudio);
+    removeEventListener('click', unlockAudio);
+    removeEventListener('keydown', unlockAudio);
+  }
 }
-addEventListener('pointerdown', unlockAudio, { once: true });
-addEventListener('touchstart', unlockAudio, { once: true });
+addEventListener('pointerdown', unlockAudio);
+addEventListener('touchstart', unlockAudio);
+addEventListener('click', unlockAudio);
+addEventListener('keydown', unlockAudio);
+
+// Attempt immediate autoplay on load
+startMusic(false);
 
 function replayReveal() {
   revealT = 0;
