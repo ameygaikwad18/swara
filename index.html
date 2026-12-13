@@ -94,6 +94,7 @@
 <div class="hud" id="hud">
   <button id="replayBtn" type="button" aria-label="Replay reveal animation">Replay</button>
 </div>
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
 
 <script>
 const TAU = Math.PI * 2;
@@ -477,13 +478,47 @@ let revealT = 0;
 let last = performance.now();
 let B = null;
 
+const bgm = document.getElementById('bgm');
+let fadeTimer = null;
+function startMusic(restart = false) {
+  if (!bgm) return;
+  if (restart) bgm.currentTime = 0;
+  if (bgm.paused) {
+    bgm.volume = 0;
+    const p = bgm.play();
+    if (p && p.then) {
+      p.then(() => {
+        clearInterval(fadeTimer);
+        fadeTimer = setInterval(() => {
+          if (bgm.volume < 0.85) bgm.volume = Math.min(0.85, bgm.volume + 0.05);
+          else clearInterval(fadeTimer);
+        }, 70);
+      }).catch(() => {});
+    }
+  }
+}
+
+function unlockAudio() {
+  if (!paused) startMusic(false);
+}
+addEventListener('pointerdown', unlockAudio, { once: true });
+addEventListener('touchstart', unlockAudio, { once: true });
+
 function replayReveal() {
   revealT = 0;
   paused = false;
+  startMusic(true);
 }
 replayBtn.addEventListener('click', replayReveal);
 addEventListener('keydown', e => {
-  if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+  if (e.key === ' ') {
+    paused = !paused;
+    if (bgm) {
+      if (paused) bgm.pause();
+      else startMusic(false);
+    }
+    e.preventDefault();
+  }
   if (e.key === 'r' || e.key === 'R') replayReveal();
 });
 
@@ -553,6 +588,7 @@ img.onload = () => {
   buildSceneFromPortrait(img);
   B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
   last = performance.now();
+  startMusic(false);
   setTimeout(() => hud.classList.add('visible'), 1800);
   requestAnimationFrame(frameLoop);
 };
